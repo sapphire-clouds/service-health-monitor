@@ -1,3 +1,4 @@
+import logging
 import socket
 import threading
 import time
@@ -72,3 +73,15 @@ def closed_port():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
         return sock.getsockname()[1]
+
+
+@pytest.fixture(autouse=True)
+def reset_healthmon_logger():
+    """Undo setup_logging after each test so handlers do not leak and files are closed."""
+    yield
+    logger = logging.getLogger("healthmon")
+    for handler in list(logger.handlers):
+        logger.removeHandler(handler)
+        handler.close()
+    logger.setLevel(logging.NOTSET)
+    logger.propagate = True

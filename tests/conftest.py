@@ -1,7 +1,44 @@
 import socket
 import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+
+
+class _TestHandler(BaseHTTPRequestHandler):
+    routes = {"/ok": 200, "/error": 500, "/slow": 200}
+
+    def do_GET(self):
+        if self.path == "/slow":
+            time.sleep(1)
+        status = self.routes.get(self.path, 404)
+        body = b"hello"
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        pass
+
+
+class _QuietServer(ThreadingHTTPServer):
+    # The slow route writes to sockets the client already gave up on.
+    def handle_error(self, request, client_address):
+        pass
+
+
+@pytest.fixture
+def http_server():
+    """A local threaded HTTP server. Yields its base URL, e.g. http://127.0.0.1:12345."""
+    server = _QuietServer(("127.0.0.1", 0), _TestHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+    server.server_close()
+    thread.join()
 
 
 @pytest.fixture

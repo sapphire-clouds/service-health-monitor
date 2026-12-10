@@ -1,5 +1,5 @@
 from healthmon import checks
-from healthmon.checks import CheckResult, tcp_check
+from healthmon.checks import CheckResult, http_check, tcp_check
 
 
 def test_check_result_defaults_to_no_status_and_no_error():
@@ -56,3 +56,58 @@ def test_tcp_check_turns_unexpected_exceptions_into_failures(monkeypatch):
     result = tcp_check("127.0.0.1", 1, timeout=1)
     assert result.ok is False
     assert result.error == "ValueError: something odd"
+
+
+def test_http_check_succeeds_on_expected_status(http_server):
+    result = http_check(f"{http_server}/ok", timeout=2, expected_status=[200])
+    assert result.ok is True
+    assert result.status_code == 200
+    assert result.error is None
+    assert result.response_time_ms >= 0
+
+
+def test_http_check_fails_on_unexpected_status(http_server):
+    result = http_check(f"{http_server}/error", timeout=2, expected_status=[200])
+    assert result.ok is False
+    assert result.status_code == 500
+    assert result.error == "unexpected status 500"
+
+
+def test_http_check_accepts_custom_expected_status(http_server):
+    result = http_check(f"{http_server}/error", timeout=2, expected_status=[200, 500])
+    assert result.ok is True
+    assert result.status_code == 500
+
+
+def test_http_check_measures_slow_response(http_server):
+    result = http_check(f"{http_server}/slow", timeout=3, expected_status=[200])
+    assert result.ok is True
+    assert result.response_time_ms >= 900
+
+
+def test_http_check_reports_timeout(http_server):
+    result = http_check(f"{http_server}/slow", timeout=0.3, expected_status=[200])
+    assert result.ok is False
+    assert result.status_code is None
+    assert result.error == "timed out after 0.3s"
+    assert result.response_time_ms < 1000
+
+
+def test_http_check_reports_connection_refused(closed_port):
+    result = http_check(f"http://127.0.0.1:{closed_port}/", timeout=5, expected_status=[200])
+    assert result.ok is False
+    assert result.error == "connection refused"
+
+
+def test_http_check_reports_dns_failure():
+    result = http_check("http://no-such-host.invalid/", timeout=5, expected_status=[200])
+    assert result.ok is False
+    assert result.error.startswith("dns lookup failed")
+
+
+def test_http_check_reports_tls_error(http_server):
+    # Speaking TLS to a plain HTTP server makes the handshake fail.
+    https_url = http_server.replace("http://", "https://") + "/ok"
+    result = http_check(https_url, timeout=2, expected_status=[200])
+    assert result.ok is False
+    assert result.error.startswith("tls error")

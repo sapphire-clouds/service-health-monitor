@@ -45,7 +45,7 @@ failure_threshold = {threshold}
 """
 
 
-def tcp_service(name, port, interval=30, threshold=3):
+def tcp_service(name, port, interval=30, threshold=3, timeout=0.5):
     return f"""
 [[services]]
 name = "{name}"
@@ -53,7 +53,7 @@ type = "tcp"
 host = "127.0.0.1"
 port = {port}
 interval_seconds = {interval}
-timeout_seconds = 0.5
+timeout_seconds = {timeout}
 failure_threshold = {threshold}
 """
 
@@ -99,7 +99,9 @@ def test_once_exits_0_when_all_services_are_up(tmp_path, capsys, http_server, tc
 
 
 def test_once_exits_1_when_any_service_fails(tmp_path, capsys, http_server, closed_port):
-    path = write_config(tmp_path, http_service("web", f"{http_server}/error") + tcp_service("db", closed_port))
+    # Windows retries a refused connection for about two seconds before reporting it.
+    services = http_service("web", f"{http_server}/error") + tcp_service("db", closed_port, timeout=5)
+    path = write_config(tmp_path, services)
     assert cli.main(["--config", path, "--once"]) == 1
     out = capsys.readouterr().out
     assert 'DOWN  web  http  status=500' in out

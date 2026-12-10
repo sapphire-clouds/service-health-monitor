@@ -1,0 +1,26 @@
+[Unit]
+Description=Service Health Monitor (healthmon)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=healthmon
+Group=healthmon
+WorkingDirectory=/opt/healthmon
+# Holds HEALTHMON_SMTP_PASSWORD=...; readable by root only.
+EnvironmentFile=/etc/healthmon/healthmon.env
+ExecStart=/opt/healthmon/.venv/bin/python -m healthmon --config /etc/healthmon/config.toml
+Restart=on-failure
+RestartSec=10
+# Exit code 2 means a config error, which a restart will not fix.
+RestartPreventExitStatus=2
+# Creates /var/log/healthmon owned by the service user.
+LogsDirectory=healthmon
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

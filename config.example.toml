@@ -1,0 +1,35 @@
+# Example healthmon configuration. Copy it to config.toml and edit.
+# The SMTP password is never stored here: set HEALTHMON_SMTP_PASSWORD instead.
+
+[defaults]
+interval_seconds = 30     # seconds between checks of each service
+timeout_seconds = 5       # must be less than the interval
+failure_threshold = 3     # consecutive failures before an alert is sent
+
+# Remove this section to print emails to the console instead of sending them.
+[smtp]
+host = "smtp.example.com"
+port = 587
+security = "starttls"     # starttls, ssl or none
+username = "alerts@example.com"
+from = "healthmon@example.com"
+to = ["me@example.com"]
+timeout_seconds = 10
+
+[logging]
+file = "healthmon.log"    # rotated at 1 MB, 5 backups kept; "" logs to the console only
+level = "INFO"            # DEBUG, INFO, WARNING or ERROR
+log_successes = false     # log successful checks at INFO instead of DEBUG
+
+[[services]]
+name = "website"
+type = "http"
+url = "https://example.com/"
+expected_status = [200]
+interval_seconds = 15     # overrides [defaults]
+
+[[services]]
+name = "database"
+type = "tcp"
+host = "127.0.0.1"
+port = 5432

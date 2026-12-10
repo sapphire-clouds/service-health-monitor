@@ -111,3 +111,12 @@ def test_http_check_reports_tls_error(http_server):
     result = http_check(https_url, timeout=2, expected_status=[200])
     assert result.ok is False
     assert result.error.startswith("tls error")
+
+
+def test_summary_lists_status_time_and_error():
+    result = CheckResult(ok=False, response_time_ms=412.4, status_code=503, error="unexpected status 503")
+    assert result.summary() == 'status=503 time=412ms error="unexpected status 503"'
+
+
+def test_summary_leaves_out_missing_parts():
+    assert CheckResult(ok=True, response_time_ms=3.6).summary() == "time=4ms"

@@ -22,6 +22,17 @@ class CheckResult:
     status_code: int | None = None
     error: str | None = None
 
+    def summary(self) -> str:
+        """Short text such as 'status=503 time=412ms error="unexpected status 503"'."""
+        parts = []
+        if self.status_code is not None:
+            parts.append(f"status={self.status_code}")
+        if self.response_time_ms is not None:
+            parts.append(f"time={self.response_time_ms:.0f}ms")
+        if self.error:
+            parts.append(f'error="{self.error}"')
+        return " ".join(parts)
+
 
 def http_check(url: str, timeout: float, expected_status: Collection[int]) -> CheckResult:
     """Send a GET request and succeed only if the status code is expected."""

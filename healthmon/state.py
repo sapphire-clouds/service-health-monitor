@@ -81,7 +81,7 @@ class ServiceTracker:
 
     def _record_success(self, result: CheckResult) -> None:
         level = logging.INFO if self.log_successes else logging.DEBUG
-        logger.log(level, "%s %s OK%s", self.service.name, self.service.type, _result_details(result))
+        logger.log(level, "%s %s OK %s", self.service.name, self.service.type, result.summary())
         self.consecutive_failures = 0
         if self.is_down:
             self.is_down = False
@@ -94,12 +94,12 @@ class ServiceTracker:
         if self.consecutive_failures == 1:
             self.first_failure_at = self.clock()
         logger.warning(
-            "%s %s FAIL %d/%d%s",
+            "%s %s FAIL %d/%d %s",
             self.service.name,
             self.service.type,
             self.consecutive_failures,
             self.service.failure_threshold,
-            _result_details(result),
+            result.summary(),
         )
         if not self.is_down and self.consecutive_failures >= self.service.failure_threshold:
             self.is_down = True
@@ -131,17 +131,6 @@ class ServiceTracker:
             return
         logger.info("sent %s email for %s", self.pending.kind, self.service.name)
         self.pending = None
-
-
-def _result_details(result: CheckResult) -> str:
-    parts = []
-    if result.status_code is not None:
-        parts.append(f"status={result.status_code}")
-    if result.response_time_ms is not None:
-        parts.append(f"time={result.response_time_ms:.0f}ms")
-    if result.error:
-        parts.append(f'error="{result.error}"')
-    return "".join(f" {part}" for part in parts)
 
 
 def format_duration(duration: timedelta) -> str:

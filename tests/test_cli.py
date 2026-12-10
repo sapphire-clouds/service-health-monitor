@@ -215,3 +215,9 @@ def test_runs_as_python_module(tmp_path):
     )
     assert completed.returncode == 0
     assert "config OK" in completed.stdout
+
+
+def test_once_does_not_need_smtp_password(tmp_path, capsys, tcp_listener):
+    path = write_config(tmp_path, tcp_service("db", tcp_listener), smtp=SMTP_SECTION)
+    assert cli.main(["--config", path, "--once"]) == 0
+    assert capsys.readouterr().out.startswith("UP    db")
